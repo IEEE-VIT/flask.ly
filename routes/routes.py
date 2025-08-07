@@ -13,6 +13,8 @@ key_url_mapping = {}
 # Here, the key will store the shortened URL and
 # the value corresponding to it will store the actual URL
 
+click_counter = {}  # key: short_url, value: number of clicks
+
 @router.route('/api/status')
 def status():
     return "Up and Running ! :)"
@@ -68,6 +70,16 @@ def register():
     # After registration, redirect them to the /shorten/custom
     return 1;
 
+@router.route('/api/clicks/<key>', methods=['GET'])
+def getClickCount(key):
+    global click_counter
+
+    if key in click_counter:
+        return {"short_url": key, "clicks": click_counter[key]}
+    else:
+        return {"short_url": key, "clicks": 0}
+
+
 @router.route('/api/login')
 def login():
     # Validate a user by taking their email id and password
@@ -94,13 +106,20 @@ def customShorten():
 
 @router.route('/<key>', methods=['GET'])
 def redirectToActualURL(key):
-    global key_url_mapping
-    build_url = "https://"+key_url_mapping[key] if key_url_mapping[key][:4] != "http" else key_url_mapping[key]
-    if(key in key_url_mapping):
-        return redirect(build_url)
+    global key_url_mapping, click_counter
+
+    # If key doesn't exist, return 404
+    if key not in key_url_mapping:
+        return "Not Found", 404
+
+    # Increment the click counter
+    if key in click_counter:
+        click_counter[key] += 1
     else:
-        return "Not Found"
-    # Get the entered URL as (localhost:5000/shortenedURL)
-    # Now, this route finds the actual URL corresponding to the given one
-    # and redirects the user to that actual URL
-    return "1";
+        click_counter[key] = 1
+
+    # Build the actual URL to redirect
+    original_url = key_url_mapping[key]
+    build_url = "https://" + original_url if not original_url.startswith("http") else original_url
+
+    return redirect(build_url)
